@@ -1,0 +1,124 @@
+#include "protheus.ch"
+#include "rwmake.ch"
+#include "font.ch"
+#include "colors.ch"
+#include "tlpp-core.th" // Necessário para comandos nativos TLPP como TRY...CATCH
+
+/*
+    Rotina: ExecutarRotina
+    Tipo: TLPP
+    Descrição: Interface para execução dinâmica de funções no Protheus com tipagem forte e tratamento de erro moderno.
+*/
+User Function ExecutarRotina()
+
+    // Declaração de variáveis com Tipagem Forte (TLPP)
+    Local cNomeFun      as Character
+    Local oFontTitulo   as Object
+    Local oFontBotoes   as Object
+    Local oDlgPrincipal as Object
+    Local oGetFuncao    as Object
+    Local oBtnExecutar  as Object
+    Local oBtnCancelar  as Object
+
+    // Inicialização
+    cNomeFun := Space(30)
+
+    // Definição das fontes (Objetos TFont)
+    oFontTitulo := TFont():New("Arial Rounded MT Bold", 0, -19,, .F., 0,, 400, .F., .F.,,,,,,)
+    oFontBotoes := TFont():New("Arial Narrow"         , 0, -16,, .F., 0,, 400, .F., .F.,,,,,,)
+
+    // Criação da janela principal (Objeto MSDialog)
+    oDlgPrincipal := MSDialog():New(092, 232, 592, 927, "Executor de Rotinas (TLPP)",,, .F.,,,,,, .T.,,,.T.)
+
+    // Campo de Texto (TGet)
+    // Estrutura: New(Row, Col, bSetGet, oWnd, Width, Height, Pict, Valid, FClr, BClr, Font, Design, Cursor, Pixel)
+    oGetFuncao := TGet():New(;
+        052, 008,;                                  // 1, 2: Linha, Coluna
+        {|u| If(PCount()>0,cNomeFun:=u,cNomeFun)},; // 3: Bloco de Código
+        oDlgPrincipal,;                             // 4: Janela
+        212, 013,;                                  // 5, 6: Largura, Altura
+        '',,;                                       // 7, 8: Picture, Valid
+        CLR_BLACK, CLR_WHITE,;                      // 9, 10: Cores
+        oFontTitulo,;                               // 11: Fonte
+        ,, .T.)                                     // 12, 13 (Vazios), 14: Pixel (.T.)
+
+    // Botão Executar (TButton)
+    oBtnExecutar := TButton():New(;
+        076, 008, "Executar",;
+        oDlgPrincipal,;
+        {|| ValidarEExecutar(@cNomeFun) },; // Ação
+        060, 016,,;                         // Tamanho
+        oFontTitulo,, .T.)                  // Fonte, Pixel
+
+    // Botão Cancelar (TButton)
+    oBtnCancelar := TButton():New(;
+        077, 081, "Cancelar",;
+        oDlgPrincipal,;
+        {|| oDlgPrincipal:End() },;
+        060, 016,,;
+        oFontTitulo,, .T.)
+
+    // Ativação da Janela
+    oDlgPrincipal:Activate(,,,.T.)
+
+Return
+
+/*
+    Função Estática Tipada para validação e execução
+    Retorno: Logical (.T. ou .F.)
+    Parâmetros: cFuncao (Character)
+*/
+Static Function ValidarEExecutar(cFuncao as Character) as Logical
+    
+    Local cExec        as Character
+    Local lRetorno     as Logical
+    Local oError       as Object // Objeto que receberá o erro no CATCH
+    Local cMsgErro     as Character
+    
+    // Copia o conteúdo para uma variável local para não alterar o campo na tela do usuário
+    // Isso evita o problema de "travar" a digitação ou alterar o que o usuário escreveu
+    cExec := Alltrim(cFuncao)
+    lRetorno := .T.
+
+    // Validação básica
+    If Empty(cExec)
+        MsgStop("Por favor, digite o nome da função.", "Atenção")
+        Return .F.
+    EndIf
+
+    // 1. Limpeza: Se tiver parênteses, removemos para tratar (ex: "U_TESTE()" vira "U_TESTE")
+    If "(" $ cExec
+        cExec := SubStr(cExec, 1, At("(", cExec) - 1)
+    EndIf
+
+    // 2. Garante o prefixo U_ se não tiver (ex: "TESTE" vira "U_TESTE")
+    If Upper(SubStr(cExec, 1, 2)) <> "U_"
+        cExec := "U_" + cExec
+    EndIf
+
+    // 3. Adiciona os parênteses para a execução final (ex: "U_TESTE()")
+    cExec := cExec + "()"
+
+    // Execução Unificada com TRY...CATCH
+    // Tentamos executar diretamente. Se a função não existir ou der erro, o CATCH pega.
+    TRY
+        &(cExec) // Macro substituição
+    CATCH oError
+        // Inicializa a mensagem de erro
+        cMsgErro := "Erro desconhecido"
+        
+        // Verifica se o objeto de erro tem descrição
+        If ValType(oError) == "O" .And. AttribInObject(oError, "Description")
+            cMsgErro := oError:Description
+        EndIf
+        
+        // Podemos adicionar um tratamento visual se o erro for "função inexistente"
+        If "undefined function" $ Lower(cMsgErro) .Or. "variable does not exist" $ Lower(cMsgErro)
+             cMsgErro := "Função não encontrada ou inexistente no RPO."
+        EndIf
+
+        MsgStop("Falha ao executar: " + cExec + CRLF + CRLF + "Detalhe: " + cMsgErro, "Exceção")
+        lRetorno := .F.
+    ENDTRY
+
+Return lRetorno

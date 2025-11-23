@@ -1,0 +1,15 @@
+#include "protheus.ch"
+
+/*
+  @author      Seu Nome
+  @since       DD/MM/AAAA
+  @version     1.0
+  @description Exemplo "Olá, Mundo!" em TLPP (AdvPL) para Protheus.
+*/
+User Function HelloWorld()
+
+	// A função MsgInfo() exibe uma caixa de diálogo para o usuário.
+	// O primeiro parâmetro é a mensagem e o segundo (opcional) é o título da janela.
+	MsgInfo("Olá, Mundo!", "Saudação")
+
+Return
